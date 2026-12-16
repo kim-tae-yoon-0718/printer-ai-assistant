@@ -9,6 +9,7 @@ local/
 *secret*
 *token*
 *.pdf
+!/manual/epson_l6490_l6460_ko_NPD6592-03.pdf
 *.zip
 *.log
 *.sqlite*
@@ -21,4 +22,14 @@ Thumbs.db
 .vscode/
 *.json
 !/package.json
-!/data/*.v1.json
+!/data/catalog.v13.json
+!/full/assets/runtime-v1.json
+!/full/services/search/required_files_v1.json
+full/tmp*/
+*.pyc
+*.db
+*.sqlite3
+*.pth
+*.safetensors
+*.tar.gz
+!/full/assets/runtime-v1.tar.gz

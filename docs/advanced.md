@@ -1,113 +1,129 @@
-# 고급 실행 · 설명서 추가와 직접 운영하는 모델 연결
+# 전체 실행 가이드 · 선택 상담, Sol, 27B
 
-**선택 상담은 [기본 실행](../README.md)만으로 이용할 수 있습니다.** OpenAI API를 이용한 자유 대화에는 본인의 키와 모델 접근 권한이 필요합니다. 아래 옵션은 독립적으로 선택할 수 있으며, Google Cloud 사용은 선택 사항입니다.
+**선택 상담만 이용할 때는 [기본 실행](../README.md)으로 충분합니다.** 아래 절차는 원래 상담 화면에서 자유 대화까지 사용해 보고 싶은 분을 위한 안내입니다. GCP에서 VM을 시작하면 준비 중에도 비용이 발생합니다. 실행을 마치거나 준비 도중 문제가 생기면 [종료 절차](#5-종료와-과금-확인)를 확인하세요.
 
-| 하고 싶은 일 | 준비할 것 | 읽을 부분 |
-| --- | --- | --- |
-| 선택 상담에서 해당 쪽을 읽고 자유 대화에서 본문까지 검색 | 한국어 PDF와 Python | 1 |
-| 이미 운영하는 vLLM에 연결 | 서버 주소와 필요한 경우 서버 전용 키 | 2 |
-| Google Cloud에서 직접 모델 실행 | 사용 권한이 있는 GPU VM과 SSH 연결 | 3 → 2 → 4 |
+| 준비할 곳 | 실행하는 기능 |
+| --- | --- |
+| 내 PC | 브라우저 화면, 선택 상담, 매뉴얼 근거 구성, 생성 요청과 답변 확인 |
+| GPU VM | Sol과 27B가 공통으로 쓰는 매뉴얼 검색, 자체 호스팅 27B 추론 |
+| OpenAI API | Sol을 선택한 경우의 답변 생성. 사용자 계정에 해당 모델 접근 권한과 API 결제 수단 필요 |
 
-> 모델에 질문을 보낼 때는 기기 정보·질문·최근 대화 최대 6개 메시지와 검색된 근거가 선택한 서버에 전달됩니다. 직접 추가하는 자료는 사용 및 전송 권한을 먼저 확인하세요. 외부 전송이 곤란한 자료는 본인이 관리하는 로컬 환경에서만 사용하세요.
+검색에는 BGE-M3와 GPU에서 실행되는 Qwen3 Reranker 8B를 사용합니다. **Sol도 원래 검색을 거치므로 API 키만으로는 전체 모드의 자유 대화를 이용할 수 없습니다.** 27B만 이용할 경우에는 OpenAI 키가 필요 없습니다.
 
-## 1. 선택 사항 · 한국어 설명서 본문 추가
+## 1. GPU 환경 준비
 
-1. [Epson 한국어 사용설명서](https://download4.epson.biz/sec_pubs/l6490_series/useg/ko/manual.pdf)를 직접 받아 다운로드 폴더에 `manual.pdf`로 저장합니다. **NPD6592-03 KO · 282쪽**을 지원합니다.
-2. 실행 중인 상담 앱을 종료합니다. Node.js 22 이상과 Python 3.10 이상이 설치된 Windows에서 저장소 폴더를 열고 PowerShell을 실행합니다.
-3. 다음 명령을 한 줄씩 실행합니다. PDF 경로는 실제 저장 위치에 맞춥니다.
+이미 같은 검색 v5와 27B 서버가 가동 중이고 해당 서버에서 `127.0.0.1:8001`과 `127.0.0.1:8000`으로 접근할 수 있다면 [3단계](#3-pc와-vm-연결)부터 진행하세요. 호환되는 빈 GPU VM이 있다면 2단계부터 진행하세요.
 
-```powershell
-#@title 설명서에서 쪽별 텍스트 추출 · 최초 1회
-#@markdown PDF의 SHA-256과 쪽수를 확인하고 local/manual.json에 검색용 본문을 저장합니다.
-python -m venv .venv  # 설명서 변환 전용 Python 환경을 만듭니다.
-.\.venv\Scripts\python.exe -m pip install pypdf fonttools  # PDF와 글꼴을 해석할 도구를 설치합니다.
-.\.venv\Scripts\python.exe scripts/manual.py "$HOME\Downloads\manual.pdf"  # PDF를 읽고 282쪽의 한국어 본문을 확인합니다.
-```
+새 VM을 만들 때는 아래 조건을 먼저 확인하세요.
 
-```powershell
-#@title 쪽별 본문을 읽어 상담 앱 실행
-#@markdown 현재 창에서 시작한 앱의 선택 상담 원문 보기와 자유 대화 검색에 설명서 본문을 추가합니다.
-$env:MFP_MANUAL_JSON = (Resolve-Path .\local\manual.json).Path  # 변환 결과의 절대 경로를 전달합니다.
-node server.cjs --open  # 기본 브라우저에서 로컬 상담 앱을 엽니다.
-```
+1. Google Cloud 프로젝트의 결제, Compute Engine API, 대상 리전의 GPU 할당량과 가용 영역을 확인합니다. [GPU VM 생성 안내](https://docs.cloud.google.com/compute/docs/gpus/create-vm-with-gpus)를 따라 VM을 만듭니다.
+2. 기준 환경은 [G4의 g4-standard-48](https://docs.cloud.google.com/compute/docs/gpus/)입니다. NVIDIA RTX PRO 6000 Blackwell 96GB 한 장을 27B와 8B가 공유합니다. 아래 스크립트는 첫 GPU의 메모리가 90GiB 이상이고 CUDA와 BF16을 지원하는지 확인합니다. 다른 GPU의 호환성은 별도 확인이 필요합니다.
+3. Linux x86-64, Python 3.10 이상, Git, CUDA 13을 지원하는 NVIDIA 드라이버, Docker Engine, [Docker Compose 2.30 이상](https://docs.docker.com/reference/compose-file/services/#gpus), [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)을 준비합니다. Docker가 사용하는 디스크는 모델과 이미지, 빌드 캐시를 고려해 250GB 이상을 권장합니다. 실제 사용량은 환경에 따라 달라집니다.
+4. VM에서 GitHub, Docker Hub, PyPI, Hugging Face에 접속할 수 있어야 합니다. 외부 IP가 없는 VM은 Cloud NAT 등 외부로 나가는 경로를 준비하세요. SSH 접속에는 [IAP 터널](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding)을 권장합니다. IAP 권한과 VM 로그인 권한을 설정하고, 대상 VM의 TCP 22에 IAP 대역에서 접근할 수 있게 구성합니다. **8000·8001번 포트는 인터넷에 열지 마세요.**
 
-**추가한 자료 확인하기**
-
-- **선택 상담** · 안내에 연결된 쪽의 텍스트를 내 PC에서 한 번에 최대 5쪽까지 확인합니다. 이때 모델 호출은 없습니다. 해당 쪽의 본문이 없으면 기존 안내를 유지합니다.
-- **AI 자유 대화** · 로컬 검색 대상에 쪽별 본문을 추가합니다. 질문을 보내면 선택된 근거가 모델에 전달될 수 있습니다.
-
-**자료 관리**
-
-- 지문이 다르면 변환을 중지합니다. 다운로드한 원본의 판과 파일 형식을 확인하세요. 동일 경로에 다른 JSON이 있으면 그 파일을 먼저 별도로 보관합니다.
-- PDF와 변환한 JSON은 개인 PC에서만 관리하고 저장소에 올리지 마세요. [텍스트 추출](https://pypdf.readthedocs.io/en/stable/user/extract-text.html) 과정에서 표의 열 순서나 기호가 달라질 수 있으니 수치와 주의사항은 원문과 대조하세요.
-- 환경변수는 **앱을 시작한 터미널**에 설정합니다. 새 창을 열면 실행 전에 다시 지정하세요. vLLM도 함께 사용하려면 위의 마지막 실행 줄을 건너뛰고 같은 창에서 2단계를 진행하세요.
-
-## 2. 준비된 vLLM 서버 연결
-
-**Windows에서 내 PC의 8000번 포트로 연결하는 경우**　서버나 SSH 터널이 준비되면 `Start-vLLM.cmd`를 더블클릭하고 **AI 자유 대화 → 연결 대상 → 자체 호스팅 · vLLM**을 고르세요. 이 실행기는 `http://127.0.0.1:8000/v1`을 기본값으로 사용합니다. 이미 실행 중인 기본 앱은 먼저 종료하세요. 아래 PowerShell 예시는 주소를 직접 지정하거나 1단계 설명서를 함께 사용할 때 쓰면 됩니다.
-
-앱은 [OpenAI 호환 모델 목록과 채팅 API](https://docs.vllm.ai/en/stable/getting_started/quickstart/) 및 [JSON 스키마 출력](https://docs.vllm.ai/en/stable/features/structured_outputs/)을 사용합니다. 서버에 채팅 템플릿이 있는 모델을 준비하세요.
+PC에 Google Cloud CLI를 설치한 뒤 아래 명령에서 `VM_NAME`, `PROJECT_ID`, `ZONE`을 실제 값으로 교체합니다. 계정 인증과 처음 접속하는 서버의 호스트 키는 직접 확인하세요.
 
 ```powershell
-#@title 직접 준비한 모델 서버를 상담 앱에 연결
-#@markdown 내 PC 또는 SSH 터널의 8000번 포트를 통해 모델에 접근합니다.
-$env:MFP_VLLM_BASE_URL = "http://127.0.0.1:8000/v1"  # 모델 서버 주소를 지정합니다.
-node server.cjs --open  # 내 PC에서 상담 앱을 시작합니다.
+#@title PC에서 GPU VM 접속
+#@markdown Google 계정으로 인증한 뒤 VM 터미널을 엽니다.
+gcloud auth login # Google Cloud를 사용할 계정에 로그인합니다.
+gcloud compute ssh VM_NAME --project=PROJECT_ID --zone=ZONE --tunnel-through-iap # VM 셸에 접속합니다.
 ```
 
-1. [로컬 앱](http://127.0.0.1:8787)에서 **AI 자유 대화 → 연결 대상 → 자체 호스팅 · vLLM**을 선택합니다. 인증이 필요하면 **해당 서버 전용 키**를 입력합니다. OpenAI 계정 키를 다른 서버에 입력하지 마세요.
-2. 모델 이름은 서버가 제공하는 ID를 쓰거나 비워 둡니다. 비워 두면 목록의 첫 모델을 선택합니다. **모델 연결 확인**을 누르면 `GET /v1/models`로 목록을 조회합니다.
-3. “A4 일반 용지를 카세트에 몇 장 넣을 수 있나요?”처럼 조건이 있는 질문을 보내 답변과 출처를 대조합니다. 모델 생성은 `POST /v1/chat/completions`를 사용합니다. 근거가 부족하면 설명서 위치나 추가 확인 안내만 나올 수 있습니다.
+## 2. VM에서 서비스 시작
 
-로컬 루프백 주소에만 HTTP가 허용됩니다. 다른 컴퓨터로 직접 연결할 때는 신뢰하는 HTTPS 주소를 사용하세요. 모델 서버 주소는 브라우저에서 입력받지 않고 앱을 시작할 때 고정합니다.
-
-## 3. 선택 사항 · Google Cloud GPU VM에서 모델 실행
-
-**유료 경로입니다.** 아래는 vLLM 공식 예제의 소형 모델로 연결을 확인하는 절차입니다. [원 프로젝트의 27B 실험](evaluation.md)에는 추가 학습 자료·가중치와 당시 서버 설정이 필요합니다. 상담 앱은 클라우드 자원을 자동으로 만들거나 종료하지 않습니다.
-
-### VM 준비
-
-- [ ] Compute Engine에서 사용 권한이 있는 Linux GPU VM을 준비합니다. 새 인스턴스가 필요하면 [GPU VM 구성](https://docs.cloud.google.com/compute/docs/gpus/create-vm-with-gpus)에서 지역·할당량·가격을 확인한 뒤 기종과 디스크를 선택합니다.
-- [ ] [GPU 드라이버](https://docs.cloud.google.com/compute/docs/gpus/install-drivers-gpu), [uv](https://docs.astral.sh/uv/getting-started/installation/)와 패키지·모델을 받을 수 있는 네트워크를 준비합니다. 외부 IP가 없는 VM은 별도의 외부 통신 경로가 필요할 수 있습니다.
-- [ ] [IAP를 통한 SSH 접속](https://docs.cloud.google.com/compute/docs/connect/ssh-using-iap) 권한과 방화벽 설정을 확인합니다. 모델 포트 8000과 상담 앱 포트 8787은 인터넷에 열지 않습니다.
-
-### VM의 Linux 터미널 · 모델 실행
-
-본인 전용 VM의 새 작업 폴더에서 진행합니다. 환경이 다르면 [vLLM GPU 설치 안내](https://docs.vllm.ai/en/stable/getting_started/installation/gpu/)를 확인하세요.
+아래 명령은 **VM의 Linux 터미널**에서 실행합니다. PC와 VM에는 같은 저장소의 같은 버전을 사용하세요. 저장소가 비공개라면 접근 권한이 있는 계정으로 복제하거나 PC에서 내려받은 동일 버전의 소스 묶음을 VM으로 옮깁니다. OpenAI 키나 개인 인증 파일을 복사할 필요는 없습니다.
 
 ```bash
-#@title GPU 확인과 vLLM 실행 · Linux VM
-#@markdown 가상환경에서 예제 모델을 받아 VM 내부에서만 요청을 받습니다.
-nvidia-smi  # GPU와 드라이버 상태를 확인합니다.
-uv venv --python 3.12 --seed  # 모델 서버 전용 가상환경을 만듭니다.
-source .venv/bin/activate  # 현재 터미널에서 가상환경을 활성화합니다.
-uv pip install vllm --torch-backend=auto  # GPU 환경에 맞는 추론 서버를 설치합니다.
-vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --port 8000  # 예제 모델을 루프백에만 연결합니다.
+#@title VM에서 복합기 GPU 서비스 준비
+#@markdown 모델을 내려받고 27B와 매뉴얼 검색을 차례로 시작합니다.
+nvidia-smi # 인식된 GPU와 사용 중인 메모리를 확인합니다.
+docker compose version # Compose 지원 버전을 확인합니다.
+git clone https://github.com/kim-tae-yoon-0718/printer-ai-assistant.git # 공개 저장소의 실행 파일과 상담 자료를 받습니다.
+cd printer-ai-assistant # 저장소 폴더로 이동합니다.
+bash deploy/gpu.sh up # 실행 자료 복원부터 서비스 준비 확인까지 진행합니다.
 ```
 
-서버가 준비되면 이 터미널을 유지합니다. 여러 사용자가 접근하는 서버는 [vLLM 인증 설정](https://docs.vllm.ai/en/stable/getting_started/quickstart/)과 접근 통제를 먼저 적용하세요. 예제 모델의 한국어 상담 품질은 별도로 검증해야 합니다.
+최초 실행에는 이미지와 모델 수십 GB를 다운로드합니다. 다운로드가 끝나면 서비스별로 최대 25분간 준비 상태를 확인합니다. 다음 두 메시지가 모두 보이면 연결할 수 있습니다.
 
-### 내 PC · SSH 터널 연결
+- `27B FP8 모델 준비 완료`
+- `검색 v5 준비 완료 · BGE-M3 + Qwen3 Reranker 8B`
 
-[Google Cloud CLI](https://docs.cloud.google.com/sdk/docs/install-sdk)에 본인 계정으로 로그인합니다. 아래 대문자 자리표시자 세 개를 본인의 VM 이름·영역·프로젝트 ID로 바꿉니다. [포트 전달 옵션](https://docs.cloud.google.com/sdk/gcloud/reference/compute/ssh)을 사용하는 예시입니다.
+`up`은 [실행 자료 복원 스크립트](../full/prepare_runtime.py)로 매뉴얼을 포함한 209개 자료를 검증하고 [고정된 모델 파일](../deploy/fetch.py)을 Docker 볼륨에 저장합니다. 이어서 [Compose 설정](../deploy/compose.yaml)에 따라 Qwen3.8-27B-FP8에 원본 27B 토크나이저와 채팅 서식, MTP 3토큰을 적용하고 검색 v5를 시작합니다. 원래의 단일 사용자 설정을 따르며 비교 실험에서 사용한 별도 LoRA 어댑터는 적용하지 않습니다.
+
+## 3. PC와 VM 연결
+
+**PC의 새 터미널**에서 아래 명령을 실행합니다. [SSH 포트 전달](https://docs.cloud.google.com/sdk/gcloud/reference/compute/ssh)을 유지해야 하므로 상담이 끝날 때까지 창을 열어 둡니다. 연결된 뒤 터미널에 새 입력 줄이 뜨지 않아도 정상입니다.
 
 ```powershell
-#@title 내 PC에서 VM으로 SSH 터널 연결
-#@markdown 이 터미널을 열어 둔 동안 내 PC의 8000번 포트를 VM의 모델 서버로 전달합니다.
-gcloud compute ssh VM_NAME --zone=ZONE --project=PROJECT_ID --tunnel-through-iap -- -N -L 127.0.0.1:8000:127.0.0.1:8000  # 로컬 포트만 사용합니다.
+#@title PC의 두 포트를 GPU VM에 연결
+#@markdown 8001번은 매뉴얼 검색, 8000번은 27B 추론으로 연결합니다.
+gcloud compute ssh VM_NAME --project=PROJECT_ID --zone=ZONE --tunnel-through-iap -- -N -L 127.0.0.1:8001:127.0.0.1:8001 -L 127.0.0.1:8000:127.0.0.1:8000 # 두 로컬 포트만 전달합니다.
 ```
 
-터널 창을 그대로 두고 **다른 PowerShell 창**에서 저장소 폴더로 이동해 2단계를 실행합니다. 앱과 자료는 내 PC에 두고 모델 요청만 터널로 전달합니다.
+다른 터미널에서 PC의 저장소 폴더로 이동한 뒤 아래 명령으로 확인할 수 있습니다. 두 검사 모두 모델에 질문을 보내지 않습니다.
 
-## 4. 종료 및 문제 해결
+```powershell
+#@title PC에서 터널과 서비스 상태 확인
+#@markdown 동일한 27B FP8 모델과 검색 v5가 준비되었는지 검사합니다.
+python deploy/check.py inference # 모델 이름과 실제 가중치를 확인합니다.
+python deploy/check.py search # 검색 서비스의 준비 상태를 확인합니다.
+```
 
-1. 상담 앱과 SSH 터널을 실행한 각 창에서 `Ctrl+C`를 누릅니다. VM에서 직접 시작한 vLLM도 종료합니다.
-2. 클라우드를 썼다면 [Compute Engine에서 VM을 중지](https://docs.cloud.google.com/compute/docs/instances/stop-start-instance)하고 상태가 `TERMINATED`인지 확인합니다. **브라우저나 터널만 닫으면 VM은 계속 실행됩니다.**
-3. 중지 상태에서도 디스크와 예약한 외부 IP 등에 요금이 남을 수 있습니다. [자원별 과금 기준](https://docs.cloud.google.com/compute/docs/instances/suspend-stop-reset-instances-overview)을 확인하고 필요한 자료를 보관한 뒤 본인의 불필요한 자원만 정리합니다.
+## 4. PC에서 상담 시작
+
+PC에는 Node.js 24와 Python 3.10 이상을 준비합니다. Windows에서는 Python 설치 시 PATH에 추가하고, 압축을 푼 저장소의 `Start-Full.cmd`를 실행합니다. Sol을 사용할 경우 PC의 입력창에 본인 API 키와 일일 사용 한도를 입력합니다. 키를 저장소나 VM에 적지 마세요. 먼저 선택 상담을 열어 보고, 자유 대화에서 27B 또는 Sol을 선택해 설명서 출처와 답변이 함께 표시되는지 확인합니다. 개인 정보가 없는 예시로 테스트하세요. Sol 이용 시 질문과 관련 매뉴얼 근거가 OpenAI에 전송되고, VM 검색 로그에도 요청 내용이 남을 수 있습니다.
+
+첫 실행은 전용 환경에 패키지를 설치하고 자료를 복원합니다. Windows에서 긴 경로 오류가 발생하면 저장소를 짧은 경로에 풀어 주세요. macOS와 Linux에서는 저장소 폴더에서 다음 명령을 실행합니다.
+
+~~~bash
+#@title 로컬 앱과 자유 대화 실행
+#@markdown 실제 모델은 GPU 서비스에 연결하며 Sol 키는 터미널에서만 입력합니다.
+python3 -B -X utf8 scripts/start_full.py  # Windows 실행기와 동일한 로컬 서버를 엽니다.
+~~~
+
+- **27B만 이용** · 키 입력에서 Enter를 누르거나 실행 명령에 --no-sol을 추가합니다.
+- **Sol 한도** · 일일 한도는 UTC 기준이며 앱에서 예상 비용을 먼저 확보합니다. 남은 금액이 적으면 질문 전송이 거절될 수 있습니다. 실제 청구 금액은 제공자의 사용량에서 확인합니다.
+- **기록 위치** · 로컬 실행 기록과 일일 한도 장부는 local/records에 남습니다. 같은 날 앱을 다시 열어도 이용액이 이어집니다. 이 폴더와 GPU 로그는 공유하지 마세요.
+- **연결** · 내 PC에서 웹앱은 8787, 로컬 백엔드는 8090을 사용합니다. 앱을 닫을 때는 실행 창에서 Ctrl+C를 누릅니다.
+
+**재현 범위**는 화면과 상담 자료, 검색 및 생성 경로입니다. CPU 앱은 PC에서 실행하며 서버의 인프라 배치, 별도의 학습·평가 작업까지 복제하지 않습니다. 같은 설정이어도 생성 문장, 응답 시간, 비용과 과거 평가 점수가 일치한다고 보장할 수 없습니다.
+
+## 5. 종료와 과금 확인
+
+1. PC의 앱과 터널 창에서 각각 `Ctrl+C`를 누릅니다.
+2. VM에서 아래 명령으로 컨테이너를 정지합니다. 모델 캐시와 검색 기록은 Docker 볼륨에 남습니다.
+3. **GCP VM도 별도로 중지**합니다. 앱이나 컨테이너만 닫으면 GPU VM 요금이 계속 발생할 수 있습니다.
+
+```bash
+#@title VM에서 복합기 컨테이너 종료
+#@markdown 저장소 폴더에서 실행해 현재 프로젝트의 두 서비스만 종료합니다.
+bash deploy/gpu.sh down # 모델 캐시와 검색 로그는 보존합니다.
+```
+
+```powershell
+#@title PC에서 GCP 인스턴스 정지와 상태 확인
+#@markdown 본인이 이 작업용으로 만든 VM을 중지하고 종료 상태를 확인합니다.
+gcloud compute instances stop VM_NAME --project=PROJECT_ID --zone=ZONE # VM 전체를 중지합니다.
+gcloud compute instances describe VM_NAME --project=PROJECT_ID --zone=ZONE --format="value(status)" # TERMINATED 상태를 확인합니다.
+```
+
+[VM 중지 후에도](https://docs.cloud.google.com/compute/docs/instances/stop-start-instance) 영구 디스크나 예약한 IP 등은 별도로 과금될 수 있습니다. 계속 사용할 리소스인지 확인하세요. 공유 서버를 사용할 때는 다른 사람의 서비스가 실행 중인 VM을 임의로 중지하지 마세요.
+
+## 문제가 생기면
 
 | 증상 | 확인할 항목 |
 | --- | --- |
-| vLLM 연결 불가 | 환경변수를 지정한 창에서 앱을 다시 실행했는지, 터널과 서버가 모두 실행 중인지 확인 |
-| 인증 또는 모델 오류 | 서버 전용 키와 모델 ID 확인. 기본 모델을 쓰려면 모델명 입력란 비우기 |
-| 목록은 보이는데 답변 생성 실패 | 채팅 템플릿과 `response_format`의 `json_schema` 지원, 입력과 최대 출력 3,072토큰을 합친 문맥 길이 확인 |
-| 로컬 8000번 포트 사용 중 | 터널의 첫 번째 8000과 앱의 `MFP_VLLM_BASE_URL` 포트를 함께 변경 |
+| 이미지나 모델을 받지 못함 | VM의 외부 통신과 디스크 여유, 고정 판의 공개 여부를 확인한 뒤 같은 `up` 명령으로 재시도 |
+| GPU 인식 실패 또는 메모리 부족 | `nvidia-smi`, Docker GPU 연결, 다른 프로세스의 GPU 점유 확인 |
+| 검색 준비 실패 | VM에서 `bash deploy/gpu.sh check`로 오류 확인. 앱과 VM의 자료 버전 대조 |
+| VM에서는 정상이지만 PC에서 실패 | 터널 유지 여부, IAP 권한, 로컬 8000·8001번 포트 충돌 확인 |
+| Sol만 실패 | PC에서 키, 해당 모델 사용 권한, 사용 한도 확인 |
+| 시작 도중 중단됨 | 아래 명령으로 상태와 원인을 확인한 뒤 재시작하거나 5단계에 따라 종료 |
+
+```bash
+#@title VM에서 복합기 서비스 상태 확인
+#@markdown 실행 중인 서비스와 시작 로그를 확인합니다. 로그 원문은 외부에 공유하지 마세요.
+docker compose -f deploy/compose.yaml ps -a # 중단된 컨테이너까지 확인합니다.
+docker compose -f deploy/compose.yaml logs --tail 60 # 최근 시작 오류를 확인합니다.
+```

@@ -1,0 +1,135 @@
+/* #@title Pretendard 기반 복합기 고객 지원 화면 v2 */
+/* #@markdown 제품·문의·답변의 위계를 정리하고 데스크톱과 휴대폰 모두에서 한글을 같은 글꼴로 보여줘요. */
+@font-face { font-family: "Pretendard Variable"; src: url("/pretendard-variable-v1.3.9.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; } /* 고객 PC에 설치하지 않아도 같은 글꼴을 사용해요. */
+:root { font-family: "Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color-scheme: light; background: #f6f7fb; color: #201f30; --surface: #fff; --ink: #201f30; --secondary: #58586e; --soft: #efeff7; --line: #e6e6ef; --accent: #4c3dc7; --focus: #6453e5; --dark: #252044; font-synthesis: none; } /* 글·밝은 면·기능 강조색을 일정하게 써요. */
+* { box-sizing: border-box; } /* 전화기에서 요소의 넓이가 테두리만큼 커지지 않아요. */
+body { margin: 0; min-width: 300px; } /* 좁은 전화기에서도 가로 스크롤을 만들지 않아요. */
+[hidden] { display: none !important; } /* 현재 상담과 관련 없는 영역을 숨겨요. */
+h1, h2, h3, p { margin: 0; } /* 제목과 본문의 여백을 현재 기능에 맞춰 적용해요. */
+button, input, select, textarea { font: inherit; color: inherit; } /* 폼과 버튼도 실제 가변 글꼴을 사용해요. */
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; } /* 누른 상태가 브라우저 기본 색과 겹치지 않게 해요. */
+button { cursor: pointer; } /* 실제로 조작할 수 있는 요소를 확인해요. */
+button:disabled { cursor: not-allowed; opacity: .55; } /* 연결되지 않거나 답변 처리 중인 상태예요. */
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible, .model-card:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; } /* 키보드와 보조기기 이용 시 초점을 확인해요. */
+a { color: var(--accent); text-underline-offset: .21em; } /* 설명서 출처를 공통 강조색으로 표시해요. */
+svg { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; } /* 상자 크기에 관계없이 같은 선 굵기의 아이콘을 사용해요. */
+.icon-library { display: none; } /* 아이콘 원형은 본문 공간을 차지하지 않아요. */
+.skip { position: fixed; z-index: 10; transform: translateY(-120%); background: #fff; padding: 12px 16px; } /* 키보드로 접근할 때만 이동 링크를 사용해요. */
+.skip:focus { transform: translateY(0); } /* 초점을 받을 때 화면 상단에서 보여요. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* 화면 읽기용 폼 설명을 유지해요. */
+
+.masthead { background: #fff; border-bottom: 1px solid var(--line); } /* 앱 이름과 설명서 링크를 담는 고정 화면 요소예요. */
+.masthead-inner { max-width: 1184px; height: 66px; padding: 0 32px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; } /* 화면의 주요 안내와 같은 폭을 사용해요. */
+.brand { padding: 0; display: inline-flex; align-items: center; gap: 10px; border: 0; background: transparent; font-size: 1.12rem; font-weight: 780; letter-spacing: -.035em; } /* 같은 브랜드가 지원 홈 이동을 담당해요. */
+.wordmark-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; color: white; background: var(--accent); } /* 브랜드 옆에 복합기의 역할을 표시해요. */
+.wordmark-icon svg { width: 20px; height: 20px; } /* 작은 화면에서도 기기 모양을 읽을 수 있어요. */
+.header-link { display: inline-flex; gap: 8px; align-items: center; min-height: 40px; padding: 8px 10px; border-radius: 8px; text-decoration: none; color: #49465c; font-size: .88rem; font-weight: 650; } /* 전체 매뉴얼을 답변과 별도로 열 수 있어요. */
+.header-link:hover { background: #f2f0ff; color: var(--accent); } /* 링크의 조작 영역을 표시해요. */
+.header-link svg { width: 17px; height: 17px; } /* 헤더 링크는 본문보다 낮은 강조예요. */
+.header-link .external { width: 14px; height: 14px; color: #6c687f; } /* 새 탭으로 열리는 링크예요. */
+
+.workspace { max-width: 1184px; padding: 0 32px 25px; margin: 0 auto; outline: none; } /* 주요 상담 화면의 읽기 폭을 제한해요. */
+.intro { padding-top: 52px; margin-bottom: 27px; } /* 첫 화면에만 서비스 범위를 보여줘요. */
+.intro h1 { font-size: clamp(2.25rem, 5vw, 3.6rem); line-height: 1.12; font-weight: 775; letter-spacing: -.052em; word-break: keep-all; } /* 첫 질문은 본문보다 크고 조밀하게 읽혀요. */
+.intro p { margin-top: 12px; color: var(--secondary); font-size: clamp(.96rem, 2vw, 1.1rem); line-height: 1.5; } /* 지원 제품 두 모델을 한 줄로 보여줘요. */
+.control-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 32px 0 17px; } /* 두 상담 방식과 새 상담을 같은 행에 놓아요. */
+.intro:not([hidden]) + .control-bar { margin-top: 0; } /* 시작 화면의 제목 뒤에 지정된 여백을 사용해요. */
+.mode-nav { display: flex; gap: 4px; padding: 4px; background: #eeedf6; border: 1px solid #e9e8f2; border-radius: 12px; } /* 서로 배타적인 두 화면을 같은 수준으로 보여줘요. */
+.mode { min-height: 41px; padding: 7px 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--secondary); font-size: .94rem; font-weight: 690; white-space: nowrap; } /* 화면 전환 조작을 간결하게 표시해요. */
+.mode svg { width: 18px; height: 18px; } /* 모드 이름의 실제 의미를 보조해요. */
+.mode[aria-pressed=true] { background: #fff; border-color: #e5e1f3; color: var(--accent); box-shadow: 0 1px 3px rgb(27 19 47 / .075); } /* 선택한 방식과 아직 고르지 않은 방식을 구분해요. */
+.mode:not([aria-pressed=true]):hover { background: #e7e4f2; color: var(--ink); } /* 조작 가능한 영역만 반응해요. */
+.reset, .plain { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: #4a465c; font-size: .88rem; font-weight: 640; white-space: nowrap; } /* 세션 취급이나 상태 확인은 별도 조작으로 보여줘요. */
+.reset:hover, .plain:hover { border-color: #c3bbe8; color: var(--accent); } /* 현재 작업을 막지 않는 보조 버튼이에요. */
+.reset svg { width: 17px; height: 17px; } /* 새 상담 버튼에 반복 시작 의미를 표시해요. */
+
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) 274px; align-items: start; gap: 20px; } /* 기술 안내와 현재 상담 상태를 나란히 확인할 수 있어요. */
+.primary-column, .side-column { min-width: 0; } /* 긴 제품명이나 안내 문장이 화면 밖으로 넘지 않아요. */
+.side-column { display: grid; gap: 12px; } /* 기기 상태와 방식 변경은 별도 조작으로 보여줘요. */
+.panel { padding: 26px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: 0 3px 10px rgb(22 17 37 / .025); } /* 대부분 화면 공간을 실제 지원 절차에 사용해요. */
+.panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 21px; } /* 현재 질문과 가능한 조작을 가까이에 둬요. */
+.eyebrow { margin-bottom: 7px; color: var(--accent); font-weight: 730; font-size: .82rem; } /* 현재 제품·문의·안내 단계를 표시해요. */
+.panel h2 { color: var(--ink); font-size: clamp(1.25rem, 3vw, 1.73rem); font-weight: 750; line-height: 1.36; letter-spacing: -.034em; word-break: keep-all; overflow-wrap: anywhere; outline: none; } /* 엔진 질문 원형은 읽기 쉬운 제목으로 나타나요. */
+.options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } /* 실제 문의 항목을 두 열에서 찾을 수 있어요. */
+.option { display: flex; align-items: center; min-height: 54px; gap: 10px; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 10px 12px; color: #2d2b3f; font-size: .94rem; font-weight: 645; line-height: 1.38; letter-spacing: -.014em; word-break: keep-all; overflow-wrap: anywhere; } /* 메뉴에 실제 있는 원래 옵션명을 보여줘요. */
+.option > span:nth-child(2) { min-width: 0; } /* 긴 한국어 문의도 카드 영역 안에서 두 줄로 보여요. */
+.option > svg:last-child { margin-left: auto; width: 16px; height: 16px; color: #6a638d; } /* 다음 지원 항목을 열 수 있다는 의미예요. */
+.option:hover:not(:disabled) { border-color: #aba1eb; background: #f9f7ff; color: #3829a0; } /* 요약이 아닌 실제 선택 버튼을 눌렀을 때 반응해요. */
+.option-icon { display: grid; place-items: center; color: #6658bc; background: #f2effb; border-radius: 8px; width: 30px; height: 30px; flex: 0 0 auto; } /* 목록이나 제품의 종류를 가볍게 보조해요. */
+.option-icon svg { width: 17px; height: 17px; } /* 본문 선택 레이블보다 아이콘을 작게 유지해요. */
+.options.product-options { gap: 12px; } /* 두 복합기 모델을 나란히 살펴볼 수 있어요. */
+.option.product { min-height: 144px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; align-items: end; padding: 15px; column-gap: 8px; row-gap: 16px; background: #f9f8fd; border-color: #e7e1f9; border-radius: 13px; } /* 제품명이 바로 눈에 들어오는 큰 조작 영역을 제공해요. */
+.option.product:hover:not(:disabled) { border-color: #9b8ce7; background: #f3efff; } /* 제품 하나를 고르기 전에도 클릭 영역이 분명해요. */
+.option.product .option-icon { grid-column: 1 / -1; grid-row: 1; width: 37px; height: 37px; color: #5544ba; background: #eee9fc; border-radius: 10px; } /* 실제 제품 사진 대신 공통 기기 아이콘을 사용해요. */
+.option.product .option-icon svg { width: 22px; height: 22px; } /* 첫 제품 선택 영역에서만 기기 아이콘을 크게 보여줘요. */
+.product-name { display: block; color: var(--ink); font-size: clamp(1.3rem, 3vw, 2rem); font-weight: 760; line-height: 1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; } /* 제품 번호가 문자 사이에서 묻히지 않아요. */
+.product-series { display: block; color: var(--secondary); font-size: .81rem; line-height: 1.25; font-weight: 600; margin-top: 5px; } /* 파일에 있는 제품명의 Series 부분도 보여줘요. */
+.option.product > svg:last-child { margin-bottom: 1px; color: var(--accent); } /* 오직 다음 화면이 있는 제품 카드에서만 강조해요. */
+.utility-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 13px; margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--line); } /* 제품 변경과 종료를 실제 기술 선택 아래에 둬요. */
+.utility-option { padding: 8px 4px; min-height: 36px; border: 0; border-radius: 6px; background: transparent; font-size: .85rem; font-weight: 620; color: #5b586e; text-align: left; } /* 보조 옵션은 표시하되 주 조작처럼 강조하지 않아요. */
+.utility-option:hover { color: var(--accent); background: #f4f1fe; } /* 고객이 선택 가능한 옵션임을 확인해요. */
+.options-search { display: flex; align-items: center; gap: 9px; min-height: 47px; margin: -2px 0 13px; padding: 0 12px; border: 1px solid #e2dff0; border-radius: 10px; background: #fbfaff; color: #645b91; } /* 문의가 많은 화면에서 실제 항목 이름을 검색해요. */
+.options-search:focus-within { border-color: #8b7acf; box-shadow: 0 0 0 2px #ece6fa; } /* 현재 검색 중인 곳을 눈으로 확인해요. */
+.options-search input { flex: 1; min-width: 10px; min-height: 44px; border: 0; background: transparent; padding: 7px 0; color: var(--ink); font-size: .96rem; outline: none; } /* 검색이 화면을 가리거나 높이를 키우지 않아요. */
+.options-search input:focus-visible { outline: none; } /* 검색 상자 전체에 초점 표시를 적용해요. */
+.options-search span { color: var(--secondary); font-size: .79rem; white-space: nowrap; } /* 현재 일치한 항목 수만 표시해요. */
+.no-options { margin: 12px 0; color: var(--secondary); font-size: .94rem; line-height: 1.55; } /* 검색 결과가 없을 때 가능한 다음 행동을 보여줘요. */
+
+.device-card { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 16px; border: 1px solid var(--line); background: #fff; border-radius: 14px; } /* 지금 대화의 기기 모델을 계속 확인해요. */
+.device-icon { flex: 0 0 auto; display: grid; place-items: center; width: 38px; height: 38px; color: #574aa9; background: #f0edf9; border-radius: 9px; } /* 확인한 실제 기기 이름 옆에는 작은 아이콘을 사용해요. */
+.device-card p { margin-bottom: 3px; color: var(--secondary); font-size: .81rem; } /* 상태가 의미하는 것을 짧게 표시해요. */
+.device-card strong { font-size: .97rem; font-weight: 750; overflow-wrap: anywhere; } /* 실제 선택한 모델 또는 선택 전 상태를 보여줘요. */
+.mode-hint { padding: 19px; background: var(--dark); color: #fff; border-radius: 14px; } /* 현재 상담에서 맞지 않은 경우에 쓸 수 있는 대안을 강조해요. */
+.hint-icon { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 8px; background: #403660; color: #efe8ff; margin-bottom: 11px; } /* 실제로 다른 상담을 열 수 있는 카드예요. */
+.hint-icon svg { width: 19px; height: 19px; } /* 다른 상담과 동일한 아이콘을 사용해요. */
+.mode-hint h3 { font-size: 1.06rem; font-weight: 730; letter-spacing: -.025em; word-break: keep-all; } /* 다음 행동을 한 문장으로 설명해요. */
+.mode-hint p { margin-top: 6px; color: #e1d9f6; font-size: .9rem; line-height: 1.48; word-break: keep-all; } /* 선택 상담과 직접 입력의 차이를 안내해요. */
+.secondary { width: 100%; min-height: 40px; margin-top: 14px; padding: 8px 10px; border: 1px solid #b8a8df; border-radius: 8px; background: #f5efff; color: #392969; font-size: .88rem; font-weight: 750; } /* 클릭하면 이미 있는 두 상담을 서로 전환해요. */
+.secondary:hover { background: #e8defc; } /* 카드 전체가 버튼인 것처럼 보이지 않게 조작 위치를 표시해요. */
+.footer { padding-top: 21px; color: #716d82; font-size: .8rem; line-height: 1.5; } /* 어떤 설명서에 기대는 서비스인지 알려요. */
+
+.notice { padding: 11px 13px; margin-bottom: 15px; border: 1px solid #e8e1fb; border-radius: 10px; background: #f8f5ff; color: #48386d; font-size: .92rem; line-height: 1.52; } /* 자유형의 실제 연결 상태를 보여줘요. */
+.notice.error { border-color: #f2d8d2; background: #fff2f0; color: #903b32; } /* 응답에 실패한 상황을 기술 답변과 구분해요. */
+.muted { color: var(--secondary); font-size: .93rem; line-height: 1.55; } /* 조회 중 상태만 낮은 강조로 표시해요. */
+.answer { padding: 19px 20px; margin-bottom: 17px; border: 1px solid #eae4f8; border-radius: 12px; background: #f9f7fe; } /* 기술 안내 원형을 조작 요소와 떨어뜨려 읽어요. */
+.answer-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.67; letter-spacing: -.013em; } /* 답변의 줄바꿈·주의사항을 그대로 표시해요. */
+.sources { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; } /* 승인된 쪽수 연결이 있을 때만 나타나요. */
+.sources a { padding: 6px 9px; border: 1px solid #e2dbf2; border-radius: 7px; background: #fff; color: #5241af; font-size: .83rem; font-weight: 730; text-decoration: none; } /* 제품 설명서 원본의 쪽을 직접 열어봐요. */
+.sources a:hover { background: #f0e9fc; } /* 자료를 실제로 열기 전에 조작 영역을 확인해요. */
+.manual-visual { display: block; width: 100%; max-width: 620px; margin-top: 13px; border-radius: 8px; border: 1px solid var(--line); } /* 상담 엔진이 실제 반환한 그림만 표시해요. */
+
+.setup-grid, .model-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } /* 같은 단계의 환경·모델 선택을 빠르게 읽어요. */
+.setup-grid label, .code-field { display: grid; min-width: 0; gap: 7px; color: #373249; font-size: .91rem; font-weight: 680; } /* 질문을 보내기 전에 어떤 정보를 고르는지 보여줘요. */
+.os-fields { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: 8px; } /* OS와 버전은 같은 필드 묶음이에요. */
+.setup-grid input, .code-field input, select, textarea { width: 100%; min-width: 0; min-height: 44px; padding: 9px 10px; border: 1px solid #dfddea; border-radius: 9px; background: #fdfcfe; font-size: .94rem; font-weight: 520; } /* 활성 입력 영역으로 고객이 확인한 값을 받아요. */
+input::placeholder, textarea::placeholder { color: #746e83; } /* 도움말도 시작 전 읽을 수 있는 대비를 유지해요. */
+input:disabled { background: #f2f0f7; } /* 해당 없음으로 정해진 값을 입력하지 않게 해요. */
+.model-picker { margin: 21px 0 0; padding: 0; border: 0; } /* 두 모델을 한 그룹에서 안전하게 선택해요. */
+.model-picker legend { margin-bottom: 8px; color: #373249; font-size: .91rem; font-weight: 690; } /* 실제로 둘 중 하나를 고르는 제목이에요. */
+.model-card { display: flex; align-items: center; min-width: 0; gap: 8px; min-height: 65px; padding: 9px 10px; border: 1px solid #e2dfed; border-radius: 10px; background: #fff; cursor: pointer; } /* 모델명과 준비 상태가 동시에 (같은 위치에) 표시돼요. */
+.model-card:has(input:checked) { border-color: #9a88df; background: #f6f2ff; } /* 다음 답변을 맡을 모델을 표시해요. */
+.model-card input { margin: 0; accent-color: var(--accent); } /* 접근 가능한 라디오를 실제 입력으로 사용해요. */
+.model-card strong, .model-card small { display: block; } /* 모델과 공급 방식이 다른 정보임을 보여줘요. */
+.model-card strong { font-size: .94rem; font-weight: 735; } /* 모델명을 바꾸거나 줄이지 않아요. */
+.model-card small { margin-top: 3px; color: var(--secondary); font-size: .79rem; } /* 실제 공급 방법을 알려줘요. */
+.model-state { flex: 0 0 auto; margin-left: auto; align-self: flex-start; color: #686378; font-size: .74rem; line-height: 1.45; } /* 서버의 모델 준비 상태를 반영해요. */
+.model-state.ready { color: #32624d; font-weight: 730; } /* 실제 준비가 끝났을 때만 준비 상태 강조예요. */
+.code-field { max-width: 340px; margin-top: 16px; } /* 이 환경에서 필요한 체험 코드만 받아요. */
+.setup-actions { margin-top: 18px; display: flex; justify-content: flex-end; } /* 모든 입력 다음에 시작 버튼이 보여요. */
+.primary { display: inline-flex; align-items: center; justify-content: center; min-height: 43px; gap: 7px; padding: 9px 14px; border: 1px solid var(--accent); border-radius: 9px; background: var(--accent); color: #fff; font-size: .91rem; font-weight: 750; } /* 실제 대화 시작과 질문 전송을 강조해요. */
+.primary:hover:not(:disabled) { background: #3d30a6; } /* 현재 사용할 수 있는 버튼만 반응해요. */
+.primary svg { width: 17px; height: 17px; } /* 입력란과 버튼이 같은 줄에서도 전송을 확인해요. */
+.chat-context { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; } /* 이번 질문에 적용된 기기와 모델을 계속 볼 수 있어요. */
+.chat-context span { padding: 5px 8px; border-radius: 7px; background: #f1ecfa; color: #4f3c84; font-size: .85rem; font-weight: 720; } /* 실제 환경에 대한 항목만 보존해요. */
+.messages { display: grid; justify-items: start; gap: 12px; min-height: 170px; max-height: min(54vh, 580px); overflow-y: auto; padding: 4px 4px 14px; } /* 긴 안내도 입력 위치를 항상 찾을 수 있게 해요. */
+.message { max-width: min(92%, 760px); padding: 12px 14px; border: 1px solid #ebe6f5; border-radius: 5px 13px 13px 13px; background: #f9f6fd; } /* 질문과 앱의 검증된 답변을 구분해요. */
+.message.user { justify-self: end; border-color: #e7dff9; background: #f0e9fc; border-radius: 13px 5px 13px 13px; } /* 사용자의 현재 문장이 다른 역할이라는 점을 보여줘요. */
+.message.pending { color: var(--secondary); } /* 매뉴얼 검토 중임을 알려요. */
+.speaker { margin-bottom: 5px; color: #5e4b88; font-size: .78rem; font-weight: 740; } /* 화자 레이블은 화면 읽기에도 남겨요. */
+.composer { margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 9px; } /* 긴 질문 입력과 전송을 한 위치에 둬요. */
+.composer textarea { min-height: 63px; resize: vertical; } /* 사용자 브라우저에서 편하게 읽고 조절해요. */
+.input-note { margin-top: 9px; color: var(--secondary); font-size: .81rem; line-height: 1.5; } /* 상담에 필요 없는 개인정보를 작성하기 전에 알려요. */
+
+@media (max-width: 955px) { .columns { grid-template-columns: minmax(0, 1fr) 220px; gap: 14px; } .panel { padding: 22px; } .workspace, .masthead-inner { padding-left: 24px; padding-right: 24px; } } /* 작은 데스크톱에서 두 칼럼 간 간격을 조절해요. */
+@media (max-width: 760px) { .columns { grid-template-columns: minmax(0, 1fr); gap: 12px; } .side-column { grid-template-columns: 34% minmax(0, 1fr); } .intro { padding-top: 34px; margin-bottom: 22px; } .panel { padding: 20px; } .mode-hint { padding: 14px; } .mode-hint .hint-icon { display: none; } .mode-hint p { margin-top: 2px; } .secondary { margin-top: 8px; width: auto; } .device-card { align-self: start; } } /* 한 열에서도 상담 패널이 좁아지지 않게 해요. */
+@media (max-width: 490px) { .workspace, .masthead-inner { padding-left: 15px; padding-right: 15px; } .masthead-inner { height: 57px; } .brand { font-size: 1rem; } .wordmark-icon { width: 31px; height: 31px; } .header-link { padding: 6px; font-size: .84rem; gap: 5px; } .header-link .external { display: none; } .intro { padding-top: 26px; margin-bottom: 18px; } .intro h1 { font-size: clamp(1.85rem, 7.7vw, 2.27rem); } .intro p { margin-top: 8px; } .control-bar { margin: 17px 0 12px; gap: 5px; } .mode { padding: 6px 9px; min-height: 39px; gap: 6px; font-size: .86rem; } .mode svg { width: 16px; height: 16px; } .reset { padding: 7px 8px; font-size: .84rem; } .reset svg { width: 15px; height: 15px; } .panel { padding: 16px; border-radius: 14px; } .panel-heading { margin-bottom: 14px; } .options:not(.product-options), .setup-grid, .model-grid { grid-template-columns: minmax(0, 1fr); } .option.product { min-height: 118px; padding: 11px; row-gap: 11px; } .option.product .option-icon { width: 31px; height: 31px; } .option.product .option-icon svg { width: 19px; height: 19px; } .options.product-options { gap: 8px; } .utility-options { margin-top: 13px; padding-top: 8px; } .side-column { grid-template-columns: minmax(0, 1fr); } .device-card { padding: 10px 12px; } .side-column .device-card { order: 1; } .answer { padding: 13px; } .plain { font-size: .81rem; min-height: 38px; padding: 6px 8px; } } /* 휴대폰에서도 제품 두 모델이 같은 줄에 있고 설명을 쉽게 읽어요. */

@@ -1,0 +1,90 @@
+#@title 복합기 상담용 GPU 서비스 v1
+#@markdown 공개 모델을 먼저 캐시에 받고, 가중치를 고정한 27B 추론과 검색 v5를 VM의 루프백 주소에 연결합니다.
+name: printer-care-gpu # 다른 Compose 프로젝트와 컨테이너·볼륨 이름을 구분합니다.
+x-base: &base vllm/vllm-openai@sha256:d392f621bb3e372ecc09f0b0cb88099afe9fa05d37a0450de45eeb8c12b6787e # 기존 실험의 Linux amd64 qwen38 이미지입니다.
+x-cache: &cache # 실행 시 다운로드를 막고 검색과 추론이 같은 저장소를 사용합니다.
+  HF_HOME: /model-cache # 모델이 저장될 볼륨입니다.
+  HF_HUB_OFFLINE: '1' # 고정 판 이외의 네트워크 조회를 막습니다.
+  TRANSFORMERS_OFFLINE: '1' # Transformers도 로컬 파일만 사용합니다.
+  HF_HUB_DISABLE_TELEMETRY: '1' # 사용 통계 전송을 끕니다.
+services: # 준비 작업 하나와 두 개의 상주 서비스를 정의합니다.
+  fetch: # 모델 다운로드와 파일 검증만 수행합니다.
+    profiles: [setup] # 명시적으로 요청할 때만 시작합니다.
+    image: *base # vLLM과 같은 버전의 Hugging Face 도구를 사용합니다.
+    entrypoint: [python3, -B, /fetch.py] # 추론 서버 대신 준비 스크립트를 실행합니다.
+    environment: # 비공개 계정 정보 없이 공개 가중치만 다운로드합니다.
+      HF_HOME: /model-cache # 두 서비스가 읽을 캐시를 채웁니다.
+      HF_HUB_DISABLE_TELEMETRY: '1' # 사용 통계 전송을 끕니다.
+    volumes: # 설치 스크립트와 모델 캐시를 연결합니다.
+      - ./fetch.py:/fetch.py:ro # 준비 스크립트를 읽기 전용으로 연결합니다.
+      - models:/model-cache # 모델을 다음 실행에 재사용합니다.
+  inference: # 실험의 FP8 및 MTP 3토큰 조합으로 27B를 실행합니다.
+    image: *base # 검색과 동일한 PyTorch 기반입니다.
+    command: # 기존 단일 고객용 실행 인자를 순서대로 적용합니다.
+      - Qwen/Qwen3.8-27B-FP8 # 추론에 사용할 가중치입니다.
+      - --revision # 가중치 버전을 고정합니다.
+      - c3a462cc3d38cf351f3b26cbd763469eeb74ef81 # FP8 모델의 커밋입니다.
+      - --served-model-name # 클라이언트가 요청할 모델 이름을 설정합니다.
+      - Qwen/Qwen3.8-27B # 앱의 요청 이름을 유지합니다.
+      - --dtype # 연산 자료형을 선택합니다.
+      - bfloat16 # 원래 실행의 BF16 연산을 사용합니다.
+      - --max-model-len # 입력과 출력을 합친 문맥 상한입니다.
+      - '262144' # 실험의 전체 문맥 길이입니다.
+      - --max-num-seqs # 동시에 생성할 응답 수입니다.
+      - '1' # 한 사람의 상담을 처리합니다.
+      - --max-num-batched-tokens # 한 번의 스케줄링에서 처리하는 토큰 수입니다.
+      - '8192' # 긴 입력은 여러 번에 나뉘어 처리됩니다.
+      - --gpu-memory-utilization # 이 GPU를 8B 리랭커와 공유합니다.
+      - '0.78' # 원래 vLLM 메모리 예산입니다.
+      - --reasoning-parser # 추론 내용과 답변을 분리합니다.
+      - qwen3 # 원래의 Qwen 파서를 사용합니다.
+      - --generation-config # 생성 기본값의 출처입니다.
+      - vllm # 앱의 명시 설정을 유지합니다.
+      - --tokenizer # 원래 27B 토크나이저를 지정합니다.
+      - /model-cache/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0 # 고정 판의 로컬 경로입니다.
+      - --chat-template # 원래 채팅 입력 형식을 선택합니다.
+      - /model-cache/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/chat_template.jinja # 고정 템플릿의 경로입니다.
+      - --speculative-config # 여러 토큰 후보를 미리 예측합니다.
+      - '{"method":"mtp","num_speculative_tokens":3}' # MTP 후보 수를 3으로 설정합니다.
+    gpus: all # 단일 GPU가 있는 호스트에서 실행합니다.
+    shm_size: 2gb # 추론 프로세스의 공유 메모리입니다.
+    environment: # 가중치와 통계 전송 설정입니다.
+      <<: *cache # 사전 다운로드된 파일만 사용합니다.
+      VLLM_NO_USAGE_STATS: '1' # vLLM 사용 통계 전송을 끕니다.
+    volumes: [models:/model-cache] # 내려받은 가중치를 연결합니다.
+    ports: ['127.0.0.1:8000:8000'] # VM 내부에서만 추론에 접근합니다.
+    init: true # 정지 신호를 하위 프로세스에 전달합니다.
+  search: # BGE-M3와 Qwen3 Reranker를 적재합니다.
+    build: # 고정 이미지에 검색 도구만 설치합니다.
+      context: . # 빌드에 배포 폴더만 전달합니다.
+      dockerfile: Search.Dockerfile # 검색 API를 시작할 실행 환경입니다.
+      args: # 추론 서비스와 바탕 이미지를 공유합니다.
+        VLLM_IMAGE: *base # 같은 이미지 해시값을 사용합니다.
+    gpus: all # 8B 리랭커에 GPU를 연결합니다.
+    environment: # 복원된 자료와 검색 실행 조건을 지정합니다.
+      <<: *cache # 실제 검색 시 다운로드를 막습니다.
+      PROJECT_ROOT: /runtime/project # 검색의 기준 자료 경로입니다.
+      SEARCH_ENABLED: 'true' # 검색 v5를 활성화합니다.
+      SEARCH_GPU_SHARING_CONFIRMED: 'true' # gpu.sh에서 GPU 메모리를 확인한 뒤 하나의 GPU를 공유합니다.
+      SEARCH_LOGS_DIR: /records/search # 요청과 검색 결과를 별도로 보관합니다.
+      TRITON_CACHE_DIR: /runtime-cache/triton # Triton 커널 캐시 디렉터리입니다.
+      TRITON_HOME: /runtime-cache/triton-home # Triton 기본 경로입니다.
+      TRITON_DUMP_DIR: /runtime-cache/triton-dump # 커널 덤프 경로입니다.
+      TRITON_OVERRIDE_DIR: /runtime-cache/triton-override # 커널 설정 변경 경로입니다.
+      TORCHINDUCTOR_CACHE_DIR: /runtime-cache/torchinductor # PyTorch 컴파일 캐시 경로입니다.
+      CUDA_CACHE_PATH: /runtime-cache/cuda # 드라이버 캐시 경로입니다.
+      XDG_CACHE_HOME: /runtime-cache/xdg # 기본 캐시 쓰기 경로입니다.
+    volumes: # 입력 자료와 실행 기록의 저장 위치를 구분합니다.
+      - ../full/services/search:/opt/service/services/search:ro # 원래 검색 API를 그대로 불러옵니다.
+      - ../local/runtime/project:/runtime/project:ro # 실행 자료는 읽기 전용입니다.
+      - models:/model-cache # 리랭커와 임베딩 모델을 불러옵니다.
+      - records:/records/search # 검색 요청이 포함된 기록을 보관합니다.
+      - kernels:/runtime-cache # 컴파일 캐시를 재사용합니다.
+    ports: ['127.0.0.1:8001:8001'] # VM 내부에서만 검색에 접근합니다.
+    read_only: true # 컨테이너 기본 파일의 변경을 차단합니다.
+    tmpfs: ['/tmp'] # 임시 작업 공간입니다.
+    init: true # 정지 신호를 하위 프로세스에 전달합니다.
+volumes: # 일반 종료 후에도 남는 Docker 볼륨입니다.
+  models: {} # 가중치를 보존합니다.
+  records: {} # 질문 등 사용 기록을 따로 저장합니다.
+  kernels: {} # 커널 컴파일 결과를 저장합니다.

@@ -1,0 +1,116 @@
+<!doctype html>
+<!-- #@title 모델 이용 상태를 바로 보여주는 복합기 케어 화면 v4 -->
+<!-- #@markdown 기본 모드에서는 선택 상담을 제공하고 완전 구현 모드에서는 자유 대화의 연결 상태를 표시해요. -->
+<html lang="ko">
+<head>
+  <meta charset="utf-8"> <!-- 한글 모델명과 기술 안내를 원래 문자로 표시해요. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1"> <!-- 휴대폰과 데스크톱 모두 화면 폭에 맞춰요. -->
+  <meta name="theme-color" content="#f6f7fb"> <!-- 앱과 휴대폰 브라우저 배경을 맞춰요. -->
+  <meta name="description" content="L6490·L6460 복합기 지원. 제품과 문의 항목을 선택하거나 직접 질문하세요."> <!-- 앱이 지원하는 제품과 조작을 알려요. -->
+  <title>복합기 케어 — 고객 지원</title>
+  <link rel="preload" href="/pretendard-variable-v1.3.9.woff2" as="font" type="font/woff2" crossorigin> <!-- 한글 가변 웹폰트를 같은 서버에서 불러와요. -->
+  <link rel="stylesheet" href="/styles_v2.css"> <!-- 다시 구성한 고객 지원 레이아웃이에요. -->
+  <link rel="stylesheet" href="/styles_v4.css"> <!-- 모델 상태와 이유를 모델명 옆에 맞춰요. -->
+  <script src="/app_v4.js" defer></script> <!-- 기존 선택 엔진과 자유 대화의 자동 상태를 연결해요. -->
+</head>
+<body>
+  <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"> <!-- 반복 사용하는 조작 아이콘을 정의해요. -->
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6.5 8V4h11v4M6.5 16.5H5a2 2 0 0 1-2-2V11a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3.5a2 2 0 0 1-2 2h-1.5m-11-3h11V20h-11zM7 11h.01"/></symbol> <!-- 복합기 제품과 앱 이름을 짧게 식별해요. -->
+    <symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h7M9 15h7M7 9h.01M7 15h.01"/></symbol> <!-- 선택 상담과 현재 항목 목록 표시예요. -->
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 0 1-8 8H4l1.55-3.05A8 8 0 1 1 20 11.5ZM8.5 11.75h.01m3.5 0h.01m3.49 0h.01"/></symbol> <!-- 직접 문장을 입력하는 상담을 알려요. -->
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19a2 2 0 0 1 2-2h14M6 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 7h8m-8 4h6"/></symbol> <!-- 원본 사용설명서 링크에 사용해요. -->
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol> <!-- 다음 선택 화면이 있는 순서를 표시해요. -->
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M13 7H7m3-3L7 7l3 3M7 7h7.5a5.5 5.5 0 1 1 0 11H8"/></symbol> <!-- 기존 상담에서 새 상담 시작을 구분해요. -->
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.7.3-.9.8-.9 1.7m0 3h.01"/></symbol> <!-- 목록 밖의 지원 항목과 일반 도움말에 사용해요. -->
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 11.8 20 4l-5 16-3.5-6.5L4 11.8Z"/><path d="M11.5 13.5 20 4"/></symbol> <!-- 질문을 실제로 보낼 수 있는 조작이에요. -->
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/><path d="M10 10h4v4h-4z"/></symbol> <!-- 자유 대화에서 사용할 모델을 구분해요. -->
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol> <!-- 현재 목록만 검색하는 필드에 표시해요. -->
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M13 5h6v6m0-6-8 8m6 0v5H6V7h5"/></symbol> <!-- 설명서가 별도 탭에서 열림을 알려요. -->
+  </svg>
+  <a class="skip" href="#content">상담 내용으로 이동</a> <!-- 키보드에서 메뉴를 건너뛸 수 있어요. -->
+  <header class="masthead">
+    <div class="masthead-inner">
+      <button type="button" id="go-home" class="brand" aria-label="복합기 케어 지원 홈">
+        <span class="wordmark-icon"><svg aria-hidden="true"><use href="#i-print"></use></svg></span><span>복합기 케어</span> <!-- 브랜드와 지원 홈으로 가는 버튼이에요. -->
+      </button>
+      <a class="header-link" href="/manual/epson_l6490_l6460_ko_NPD6592-03.pdf" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-book"></use></svg><span>제품 설명서</span><svg class="external" aria-hidden="true"><use href="#i-external"></use></svg></a> <!-- 상담 여부와 무관하게 매뉴얼을 바로 열어요. -->
+    </div>
+  </header>
+
+  <main id="content" class="workspace" tabindex="-1">
+    <section id="hero" class="intro" aria-labelledby="welcome">
+      <div class="intro-title"><h1 id="welcome">어떻게 도와드릴까요?</h1><p>Epson L6490·L6460 복합기 사용 안내</p></div> <!-- 브랜드 사진 영역 없이 제품 지원의 범위를 전달해요. -->
+    </section>
+    <div class="control-bar">
+      <nav class="mode-nav" aria-label="상담 방식 선택">
+        <button type="button" class="mode" data-mode="choice" aria-pressed="true"><svg aria-hidden="true"><use href="#i-list"></use></svg><span>선택 상담</span></button> <!-- 저장답변 선택 흐름이에요. -->
+        <button type="button" class="mode" data-mode="free" aria-pressed="false"><svg aria-hidden="true"><use href="#i-chat"></use></svg><span>자유 대화</span></button> <!-- 환경정보를 받은 뒤 입력을 허용해요. -->
+      </nav>
+      <button type="button" class="reset" id="reset"><svg aria-hidden="true"><use href="#i-reset"></use></svg>새 상담</button> <!-- 현재 방식의 상담을 다시 시작해요. -->
+    </div>
+
+    <div id="error" class="notice error" role="alert" hidden></div> <!-- 같은 화면에서 연결 문제가 발생했을 때 안내해요. -->
+    <div class="columns">
+      <div class="primary-column">
+        <section id="choice-panel" class="panel" aria-labelledby="choice-title">
+          <header class="panel-heading"><div><p class="eyebrow" id="choice-stage">제품 선택</p><h2 id="choice-title" tabindex="-1">사용 중인 프린터를 선택해 주세요.</h2></div></header> <!-- 현재 엔진의 실제 질문을 표시해요. -->
+          <article id="choice-answer" class="answer" hidden></article> <!-- 해당 제품의 실제 안내와 출처가 나타나요. -->
+          <div id="options-search" class="options-search" hidden>
+            <label for="option-filter" class="sr-only">현재 항목에서 검색</label><svg aria-hidden="true"><use href="#i-search"></use></svg><input id="option-filter" type="search" placeholder="현재 항목에서 검색" maxlength="100" autocomplete="off"><span id="option-count" aria-live="polite"></span> <!-- 현재 선택지 이름만 화면에서 찾아요. -->
+          </div>
+          <div id="options" class="options" aria-busy="true"><p class="muted">상담 항목을 불러오는 중이에요.</p></div> <!-- 원래 엔진이 허용한 선택만 보여줘요. -->
+          <p id="no-options" class="no-options" role="status" hidden>일치하는 항목이 없어요. 다른 단어로 검색해 보세요.</p> <!-- 검색 실패가 다음 탐색을 막지 않게 해요. -->
+          <div id="utility-options" class="utility-options" hidden></div> <!-- 종료와 제품 변경은 주요 선택과 떨어진 위치에 보여요. -->
+        </section>
+        <section id="free-panel" class="panel" aria-labelledby="free-title" hidden>
+          <header class="panel-heading"><div><p class="eyebrow" id="free-mode">자유 대화</p><h2 id="free-title" tabindex="-1">기기 정보 확인</h2></div></header> <!-- 준비 상태는 화면을 열면 바로 확인해요. -->
+          <div id="free-quota" class="notice" role="status">자유 대화 이용 조건을 확인하고 있어요.</div> <!-- 두 모델에서 함께 쓰는 질문 수를 보여줘요. -->
+          <div id="free-connection" class="notice" role="status" hidden></div> <!-- 모델을 연결할 수 있는지 표시해요. -->
+          <form id="setup">
+            <div class="setup-grid">
+              <label>복합기 모델<select name="product_model" required><option value="">모델 선택</option><option>L6490</option><option>L6460</option></select></label> <!-- 지원되는 제품 두 대만 받아요. -->
+              <label>문제가 발생한 기기<input name="client_device" placeholder="예: 노트북, 스마트폰, 복합기 본체" maxlength="80" required></label> <!-- 지금 브라우저를 사용하는 기기와 구분해요. -->
+              <div class="os-fields">
+                <label>운영체제<select name="os_family" required><option value="">OS 선택</option><option>Windows</option><option>Windows Server</option><option>macOS</option><option>Android</option><option>iOS</option><option>Linux</option><option>모름</option><option value="not_applicable">해당 없음</option></select></label> <!-- 고객이 확인한 실제 운영체제예요. -->
+                <label>버전<input name="os_version" placeholder="예: 11 또는 모름" maxlength="80" required></label> <!-- 운영체제와 한 묶음으로 보여요. -->
+              </div>
+              <label>연결 방식<select name="connection_method" required><option value="">연결 방식 선택</option><option value="router_wifi">공유기 Wi-Fi</option><option value="usb">USB</option><option value="ethernet">유선 LAN</option><option value="wifi_direct">Wi-Fi Direct</option><option value="not_connected">아직 연결하지 않음</option><option value="not_applicable">해당 없음</option></select></label> <!-- 환경과 실제 연결 성공을 구분해요. -->
+            </div>
+            <fieldset class="model-picker">
+              <legend>답변 모델</legend> <!-- 이 상담에서 사용할 실제 모델을 하나 고르는 영역이에요. -->
+              <div class="model-grid">
+                <label class="model-card"><input type="radio" name="model" value="sol" checked disabled><span><strong>GPT-6.1 Sol</strong><small>OpenAI API</small><small class="model-reason" data-model-reason="sol" hidden></small></span><span data-model-status="sol" class="model-state" role="status">확인 중</span></label> <!-- Sol 연결이 막힌 이유를 바로 알려줘요. -->
+                <label class="model-card"><input type="radio" name="model" value="qwen" disabled><span><strong>Qwen3.8 27B</strong><small>자체 호스팅</small><small class="model-reason" data-model-reason="qwen" hidden></small></span><span data-model-status="qwen" class="model-state" role="status">확인 중</span></label> <!-- 27B 연결이 막힌 이유를 바로 알려줘요. -->
+              </div>
+            </fieldset>
+            <div class="setup-actions"><button type="submit" class="primary" id="start-free" disabled>대화 시작</button></div> <!-- 준비된 상태에서만 시작해요. -->
+          </form>
+          <div id="chat" hidden>
+            <div class="chat-context"><span id="chat-device"></span><span id="chat-model"></span></div> <!-- 현재 상담에 적용되는 환경과 모델을 표시해요. -->
+            <div class="chat-model-health" aria-label="답변 모델 상태">
+              <p><strong>Sol</strong><span data-model-status="sol" class="model-state" role="status">확인 중</span><small class="model-reason" data-model-reason="sol" hidden></small></p> <!-- 대화 중에도 Sol 상태를 바로 갱신해요. -->
+              <p><strong>27B</strong><span data-model-status="qwen" class="model-state" role="status">확인 중</span><small class="model-reason" data-model-reason="qwen" hidden></small></p> <!-- 대화 중에도 27B 상태를 바로 갱신해요. -->
+            </div>
+            <div id="messages" class="messages" role="log" aria-live="polite" aria-label="대화 내용"></div> <!-- 고객에게 전달된 문장과 출처만 여기에 표시해요. -->
+            <form id="composer" class="composer"><label class="sr-only" for="question">질문</label><textarea id="question" maxlength="1500" rows="2" placeholder="복합기 사용에 관해 궁금한 내용을 적어주세요." required></textarea><button type="submit" class="primary"><svg aria-hidden="true"><use href="#i-send"></use></svg>보내기</button></form> <!-- 선택한 모델에 현재 질문을 전달해요. -->
+            <p class="input-note">Enter로 보내기 · Shift+Enter로 줄바꿈</p> <!-- 질문 입력에 필요한 단축키만 보여줘요. -->
+            <p class="input-note">비밀번호, 전화번호 같은 개인정보는 입력하지 마세요.</p> <!-- 상담에 불필요한 정보가 들어가지 않게 해요. -->
+          </div>
+        </section>
+      </div>
+
+      <aside class="side-column" aria-label="현재 상담과 다른 상담 방식">
+        <section class="device-card" aria-label="현재 상담">
+          <span class="device-icon"><svg aria-hidden="true"><use href="#i-print"></use></svg></span><div><p>선택한 기기</p><strong id="current-device">기기 선택 전</strong></div> <!-- 실제 고객이 고른 기기만 계속 표시해요. -->
+        </section>
+        <section id="mode-hint" class="mode-hint" aria-label="다른 상담 방식">
+          <span class="hint-icon"><svg aria-hidden="true"><use href="#i-chat"></use></svg></span> <!-- 안내와 모델 대화로 이동할 수 있음을 알려요. -->
+          <h3 id="hint-title">자유 대화가 궁금한가요?</h3><p id="hint-description">두 모델의 이용 조건을 확인해 보세요.</p> <!-- 실제 다음 조작을 짧게 안내해요. -->
+          <button type="button" class="secondary" id="mode-switch">자유 대화로 이동</button> <!-- 앞선 선택을 임의로 질문으로 바꾸지 않아요. -->
+        </section>
+      </aside>
+    </div>
+    <footer class="footer">Epson L6490·L6460 제품 설명서 기반</footer> <!-- 지원하는 자료의 범위를 표시해요. -->
+  </main>
+</body>
+</html>

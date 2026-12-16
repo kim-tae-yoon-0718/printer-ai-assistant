@@ -1,0 +1,9 @@
+/* #@title 모델 연결 이유와 자유 대화 조작 스타일 v4 */
+/* #@markdown 모델별 상태와 짧은 이유는 카드 안에 읽기 쉽게 배치해요. */
+.model-card small.model-reason, .chat-model-health .model-reason { color: #625870; font-size: .79rem; overflow-wrap: anywhere; } /* 미준비 이유를 작은 화면에서도 잘리지 않게 보여줘요. */
+.chat-model-health { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 4px; margin: 0 0 10px; font-size: .84rem; } /* 자유 대화를 시작한 뒤에도 두 모델 상태가 같은 곳에 보여요. */
+.chat-model-health p { display: flex; flex-wrap: wrap; gap: 5px; align-items: baseline; margin: 0; } /* 긴 이유는 다음 줄로 흐르게 해요. */
+.chat-model-health .model-state { margin-left: 0; } /* 채팅에서는 상태를 모델명에 붙여 보여줘요. */
+.model-card:has(input:disabled) { cursor: not-allowed; background: #faf9fc; border-color: #e2dfed; } /* 이용할 수 없는 모델은 선택 표시를 숨기고 설명을 선명하게 유지해요. */
+.model-card small.model-reason { line-height: 1.5; word-break: keep-all; } /* 짧은 안내 문장이 좁은 화면에서도 단어 단위로 줄바꿈돼요. */
+.setup-grid :disabled { cursor: not-allowed; background: #f4f3f8; } /* 기기 정보를 입력할 필요가 없는 상태를 구분해요. */
