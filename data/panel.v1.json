@@ -1,0 +1,10 @@
+[
+{"id":"A-S0017","title":"제어판 전원·홈·도움말·팩스 표시등 버튼","category":"panel","source_pages":[18],"fields":[],"cases":[{"id":"A-C0017","when":{},"pages":[18]}]},
+{"id":"A-S0018","title":"터치스크린 누르기·스크롤·슬라이드·핀치 확대","category":"panel","source_pages":[18,19],"fields":[],"cases":[{"id":"A-C0018","when":{},"pages":[18,19]}]},
+{"id":"A-S0019","title":"홈 화면 유지보수 상자·사운드·음소거·저소음·팩스 수 표시","category":"panel","source_pages":[19,20],"fields":[],"cases":[{"id":"A-C0019","when":{},"pages":[19,20],"next":[{"label":"관련 안내 · 네트워크 아이콘의 유선·Wi-Fi·Wi-Fi Direct 상태 의미","when":{},"target_scenario_ids":["A-S0020"]}]}]},
+{"id":"A-S0020","title":"네트워크 아이콘의 유선·Wi-Fi·Wi-Fi Direct 상태 의미","category":"panel","source_pages":[20],"fields":[],"cases":[{"id":"A-C0020","when":{},"pages":[20]}]},
+{"id":"A-S0021","title":"메뉴 화면 탭·회색 항목·정보·문제 표시·복사 매수","category":"panel","source_pages":[21,22],"fields":[],"cases":[{"id":"A-C0021","when":{},"pages":[21,22]}]},
+{"id":"A-S0022","title":"화상 키보드 문자·숫자·대소문자·공백·삭제 입력","category":"panel","source_pages":[22],"fields":[],"cases":[{"id":"A-C0022","when":{},"pages":[22]}]},
+{"id":"A-S0023","title":"프린터 화면에서 급지·걸린 용지 애니메이션 보기","category":"panel","source_pages":[22,23],"fields":[],"cases":[{"id":"A-C0023","when":{},"pages":[22,23]}]},
+{"id":"B-S051","title":"LCD 화면이 어두워짐","category":"panel","source_pages":[175],"fields":[],"cases":[{"id":"B-S051-C001","when":{},"pages":[175]}]}
+]

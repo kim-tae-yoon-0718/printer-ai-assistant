@@ -1,0 +1,8 @@
+[
+{"id":"A-S0001","title":"설명서 종류·최신 설명서 확인·지원 제품","category":"manual","source_pages":[6],"fields":[],"cases":[{"id":"A-C0001","when":{},"pages":[6],"next":[{"label":"관련 안내 · EpsonNet Config·Software Updater를 실행하고 싶어요","when":{},"target_scenario_ids":["C-S026"]}]}]},
+{"id":"A-S0002","title":"설명서의 주의·중요·참고·관련 정보 기호","category":"manual","source_pages":[6,7],"fields":[],"cases":[{"id":"A-C0002","when":{},"pages":[6,7]}]},
+{"id":"A-S0003","title":"설명서 화면·그림·QR 코드가 실제 제품과 다를 때","category":"manual","source_pages":[7],"fields":[],"cases":[{"id":"A-C0003","when":{},"pages":[7]}]},
+{"id":"A-S0004","title":"설명서에서 말하는 Windows·Mac OS의 범위","category":"manual","source_pages":[7],"fields":[],"cases":[{"id":"A-C0004","when":{},"pages":[7]}]},
+{"id":"A-S0005","title":"상표·오픈소스 고지·저작권·문서 사용 범위","category":"manual","source_pages":[7,8],"fields":[],"cases":[{"id":"A-C0005","when":{},"pages":[7,8]}]},
+{"id":"C-S051","title":"복사하면 안 되거나 주의해야 할 문서가 있나요","category":"manual","source_pages":[262],"fields":[],"cases":[{"id":"C-S051-C001","when":{},"pages":[262]}]}
+]

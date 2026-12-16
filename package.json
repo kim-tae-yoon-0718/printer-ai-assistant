@@ -1,0 +1,11 @@
+{
+  "name": "printer-ai-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "복합기 케어 · 선택 상담과 설명서 기반 자유 대화",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.cjs --open",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,5 @@
+[
+{"id":"A-S0014","title":"프린터 앞쪽·ADF·잉크 탱크·카세트·배출 트레이 위치","category":"parts","source_pages":[14,15],"fields":[],"cases":[{"id":"A-C0014","when":{},"pages":[14,15]}]},
+{"id":"A-S0015","title":"프린터 내부·스캐너 평판·배출 스위치 레버 위치","category":"parts","source_pages":[15],"fields":[],"cases":[{"id":"A-C0015","when":{},"pages":[15]}]},
+{"id":"A-S0016","title":"프린터 뒤쪽 LAN·USB·LINE·EXT·전원·유지보수 상자 포트","category":"parts","source_pages":[16],"fields":[],"cases":[{"id":"A-C0016","when":{},"pages":[16]}]}
+]
